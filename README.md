@@ -149,18 +149,21 @@ Build your own in **Settings → Appearance → Custom theme builder**: pick 11 
 
 ### Run from source
 ```bash
+cd windows
 deno run -A server.ts
 ```
 
-### Rebuild the interface (after editing `src/`)
+### Rebuild the interface (after editing `windows/src/`)
 ```bash
+cd windows
 npm install
 npm run build        # regenerates index.html (React + CSS inlined, works offline)
-# then copy index.html into mac/ as well
+# then copy windows/index.html into mac/ as well
 ```
 
 ### Windows installer
 ```bat
+cd windows
 build.bat
 ```
 Compiles `VideoDownloader.exe` and builds `Output\VideoDownloader-Setup-1.0.exe`.
@@ -179,23 +182,25 @@ You need [Deno](https://deno.com) installed (`brew install deno`). See `mac/STAR
 
 ```text
 .
-├── server.ts            # Windows backend + native window (Deno + WebView)
-├── index.html           # Built UI (generated, self-contained)
-├── src/
-│   ├── app.jsx          # React interface source
-│   └── style.css        # Design system and themes
-├── build.mjs            # Builds index.html from src/
-├── package.json
-├── installer.iss        # Inno Setup script (Windows installer)
-├── build.bat            # Compile app + build Windows installer
-├── icon.ico             # Windows icon
-├── mac/                 # macOS version
-│   ├── server.ts        #   Mac backend
-│   ├── index.html       #   Copy of the built UI
-│   ├── make-mac-app.sh  #   Builds .app and .dmg on a Mac
-│   ├── icon.icns        #   macOS icon
-│   └── START HERE.txt   #   Mac build steps
-└── assets/              # README images
+├── README.md
+├── assets/                  # README images
+├── windows/                 # Windows version
+│   ├── server.ts            #   Backend + native window (Deno + WebView)
+│   ├── index.html           #   Built UI (generated, self-contained)
+│   ├── src/
+│   │   ├── app.jsx          #   React interface source
+│   │   └── style.css        #   Design system and themes
+│   ├── build.mjs            #   Builds index.html from src/
+│   ├── package.json
+│   ├── installer.iss        #   Inno Setup script (Windows installer)
+│   ├── build.bat            #   Compile app + build Windows installer
+│   └── icon.ico             #   Windows icon
+└── mac/                     # macOS version
+    ├── server.ts            #   Mac backend
+    ├── index.html           #   Copy of the built UI
+    ├── make-mac-app.sh      #   Builds .app and .dmg on a Mac
+    ├── icon.icns            #   macOS icon
+    └── START HERE.txt       #   Mac build steps
 ```
 
 ---
