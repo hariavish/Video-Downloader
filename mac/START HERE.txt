@@ -1,0 +1,42 @@
+VIDEO DOWNLOADER - BUILD THE MAC INSTALLER (.dmg)
+Do these steps ON THE MAC (MacBook Neo / any Apple-silicon Mac). Takes about 5 minutes.
+
+1. UNZIP this folder anywhere, for example your Desktop.
+
+2. INSTALL DENO (one time)
+   Open the Terminal app (press Cmd+Space, type "Terminal", press Enter) and run:
+       brew install deno
+   No Homebrew? Run this instead, then close and reopen Terminal:
+       curl -fsSL https://deno.land/install.sh | sh
+
+3. OPEN THE FOLDER IN TERMINAL
+   In Terminal type  cd   then a space, drag this unzipped folder into the Terminal window, press Enter.
+
+4. BUILD
+       bash make-mac-app.sh
+   Wait about a minute. It compiles the app, creates "Video Downloader.app" and the installer:
+       VideoDownloader-1.0-mac.dmg
+
+5. INSTALL / SHARE
+   Open VideoDownloader-1.0-mac.dmg and drag Video Downloader into Applications.
+   Share only the .dmg file with other Mac users.
+
+BACKGROUND MODE
+   Settings > General > "Keep running in the background":
+   ON  - closing the window (red button) leaves the download engine and a menu-bar icon running. Downloads continue.
+         Menu-bar icon > "Open Video Downloader" reopens the window on the same engine. "Quit completely" stops everything.
+         (Cmd+Q also only closes the window: the engine keeps running. Use "Quit completely" to really exit.)
+   OFF - closing the window quits the app and stops the engine, downloads and menu-bar helper.
+   If something looks stuck, the log is: ~/Library/Application Support/GrabberDownloader/grabber.log
+
+FIRST LAUNCH
+   Move the app to Applications first, then right-click it > Open > Open. (macOS asks once: the app has only a free
+   ad-hoc signature, it is NOT notarized and NOT signed with an Apple Developer ID.)
+   The first launch needs internet: it downloads yt-dlp and ffmpeg.
+
+IF macOS SAYS "DAMAGED" OR THE APP CLOSES AT ONCE, run in Terminal:
+       xattr -dr com.apple.quarantine "/Applications/Video Downloader.app"
+       codesign --force -s - "/Applications/Video Downloader.app"
+   then open the app again.
+
+IF THE BUILD SHOWS AN ERROR, send a screenshot of the Terminal window.

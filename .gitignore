@@ -1,0 +1,32 @@
+# build output
+Output/
+dist/
+node_modules/
+*.zip
+*.dmg
+*.pkg
+*.app/
+VideoDownloader.exe
+VideoDownloader-mac-*
+Grabber.exe
+Grabber-arm64
+Grabber-intel
+
+# downloaded engines (the app fetches these itself on first launch)
+yt-dlp.exe
+ffmpeg.exe
+ffprobe.exe
+deno.exe
+WebView2Loader.dll
+MicrosoftEdgeWebview2Setup.exe
+
+# local data / logs
+settings.json
+history.json
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
