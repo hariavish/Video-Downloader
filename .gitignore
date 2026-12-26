@@ -1,7 +1,10 @@
-# build output
+# Build outputs
 Output/
+installer/Output/
 dist/
+target/
 node_modules/
+.tmp-frontend-tests/
 *.zip
 *.dmg
 *.pkg
@@ -11,18 +14,34 @@ VideoDownloader-mac-*
 Grabber.exe
 Grabber-arm64
 Grabber-intel
+grabber-v3.exe
 
-# downloaded engines (the app fetches these itself on first launch)
+# Downloaded / bundled runtime engines
+yt-dlp
 yt-dlp.exe
+yt-dlp.prev.exe
+yt-dlp.prev
+yt-dlp_macos
+ffmpeg
 ffmpeg.exe
+ffprobe
 ffprobe.exe
+deno
 deno.exe
 WebView2Loader.dll
 MicrosoftEdgeWebview2Setup.exe
 
-# local data / logs
+# Local databases, logs, secrets, and user data
+*.db
+*.db-wal
+*.db-shm
+*.bak
 settings.json
 history.json
+jobs.json
+cookies.txt
+cookies.tmp
+secrets/
 *.log
 
 # OS / editor
