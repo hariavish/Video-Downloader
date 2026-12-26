@@ -318,7 +318,7 @@ pub fn run() {
                 app_data_dir,
             });
 
-            // Configure native Windows System Tray icon & menu
+            // Configure native macOS menu bar extra (status item) & menu
             let status_item = MenuItemBuilder::with_id("tray_status", "Grabber — Idle")
                 .enabled(false)
                 .build(app)?;
@@ -327,7 +327,12 @@ pub fn run() {
             let hide_item = MenuItemBuilder::with_id("tray_hide", "Hide window").build(app)?;
             let pause_item = MenuItemBuilder::with_id("tray_pause", "Pause all").build(app)?;
             let resume_item = MenuItemBuilder::with_id("tray_resume", "Resume all").build(app)?;
-            let quit_item = MenuItemBuilder::with_id("tray_quit", "Exit Grabber").build(app)?;
+            let quit_label = if cfg!(target_os = "macos") {
+                "Quit Grabber"
+            } else {
+                "Exit Grabber"
+            };
+            let quit_item = MenuItemBuilder::with_id("tray_quit", quit_label).build(app)?;
 
             let tray_menu = MenuBuilder::new(app)
                 .item(&status_item)

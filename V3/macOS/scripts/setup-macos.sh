@@ -45,11 +45,24 @@ else
 fi
 
 echo "==> Optional Homebrew native tools check..."
+BREW_BIN=""
 if command -v brew >/dev/null 2>&1; then
-  echo "Homebrew detected at $(command -v brew)."
-  if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v yt-dlp >/dev/null 2>&1; then
+  BREW_BIN="$(command -v brew)"
+elif [[ -x /opt/homebrew/bin/brew ]]; then
+  BREW_BIN="/opt/homebrew/bin/brew"
+elif [[ -x /usr/local/bin/brew ]]; then
+  BREW_BIN="/usr/local/bin/brew"
+fi
+
+if [[ -n "${BREW_BIN}" ]]; then
+  echo "Homebrew detected at ${BREW_BIN}."
+  HAS_FFMPEG=false
+  HAS_YTDLP=false
+  (command -v ffmpeg >/dev/null 2>&1 || [[ -x /opt/homebrew/bin/ffmpeg ]] || [[ -x /usr/local/bin/ffmpeg ]]) && HAS_FFMPEG=true
+  (command -v yt-dlp >/dev/null 2>&1 || [[ -x /opt/homebrew/bin/yt-dlp ]] || [[ -x /usr/local/bin/yt-dlp ]]) && HAS_YTDLP=true
+  if [[ "${HAS_FFMPEG}" == "false" || "${HAS_YTDLP}" == "false" ]]; then
     echo "Tip: For native Apple Silicon FFmpeg/yt-dlp performance you can optionally run:"
-    echo "  brew install yt-dlp ffmpeg"
+    echo "  ${BREW_BIN} install yt-dlp ffmpeg"
     echo "(Grabber can also download SHA-256-verified yt-dlp_macos and static FFmpeg/FFprobe automatically inside the app.)"
   fi
 else

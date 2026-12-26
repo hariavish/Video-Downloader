@@ -17,6 +17,7 @@ use grabber_v3_lib::engines::probe::{
 };
 use grabber_v3_lib::engines::tools_mgr::{
     build_http_client_no_proxy, parse_sha256_sums, sha256_file, ToolError, ToolsManager,
+    FFMPEG_BINARY_NAME, FFPROBE_BINARY_NAME,
 };
 use grabber_v3_lib::engines::ytdlp::{
     build_format_sort, build_ytdlp_download_args, canonicalize_url, classify_ytdlp_error,
@@ -123,9 +124,11 @@ async fn tool_checksum_validation_active_job_lock_and_rollback() {
         {
             let mut zw = zip::ZipWriter::new(&mut cursor);
             let opts = zip::write::SimpleFileOptions::default();
-            zw.start_file("ffmpeg-9.1/bin/ffmpeg.exe", opts).unwrap();
+            zw.start_file(format!("ffmpeg-9.1/bin/{FFMPEG_BINARY_NAME}"), opts)
+                .unwrap();
             zw.write_all(b"FAKE-FFMPEG-9.1").unwrap();
-            zw.start_file("ffmpeg-9.1/bin/ffprobe.exe", opts).unwrap();
+            zw.start_file(format!("ffmpeg-9.1/bin/{FFPROBE_BINARY_NAME}"), opts)
+                .unwrap();
             zw.write_all(b"FAKE-FFPROBE-9.1").unwrap();
             zw.start_file("../zip_slip_should_be_ignored.txt", opts)
                 .unwrap();

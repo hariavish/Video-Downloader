@@ -69,6 +69,8 @@ pub const YTDLP_RELEASE_BASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/
 pub enum ToolError {
     #[error("Cannot update or modify tools while {0} download/check job(s) are active")]
     JobsActive(usize),
+    #[error("Another tool installation or rollback is already in progress")]
+    MutationInProgress,
     #[error("Network error while fetching tool: {0}")]
     Http(#[from] reqwest::Error),
     #[error("HTTP {status} from {url}")]
@@ -83,6 +85,8 @@ pub enum ToolError {
     ChecksumMismatch { expected: String, actual: String },
     #[error("Archive did not contain required binary '{0}'")]
     BinaryMissingInArchive(String),
+    #[error("Archive entry '{0}' exceeds safe extraction size limit")]
+    ArchiveEntryTooLarge(String),
     #[error("No previous yt-dlp version is available for rollback")]
     NoRollbackAvailable,
     #[error("Invalid URL '{0}': only http/https are allowed")]
@@ -120,16 +124,23 @@ fn tool_mutation_lock() -> &'static tokio::sync::Mutex<()> {
     TOOL_MUTATION_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
 }
 
+const MAX_EXTRACTED_BINARY_BYTES: u64 = 512 * 1024 * 1024; // 512 MB safety cap
+
 struct MutationFlagGuard {
     flag: Arc<AtomicBool>,
 }
 
 impl MutationFlagGuard {
-    fn enter(flag: &Arc<AtomicBool>) -> Self {
-        flag.store(true, Ordering::SeqCst);
-        Self {
-            flag: Arc::clone(flag),
+    fn try_enter(flag: &Arc<AtomicBool>) -> Result<Self, ToolError> {
+        if flag
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Err(ToolError::MutationInProgress);
         }
+        Ok(Self {
+            flag: Arc::clone(flag),
+        })
     }
 }
 
@@ -321,7 +332,7 @@ impl ToolsManager {
     }
 
     /// Downloads and activates `yt-dlp` using an explicit `SHA2-256SUMS` manifest URL
-    /// for that release, keeping `yt-dlp.prev.exe` for safe rollback.
+    /// for that release, keeping the prior binary for safe rollback.
     pub async fn install_or_update_ytdlp_from(
         &self,
         client: &reqwest::Client,
@@ -355,9 +366,19 @@ impl ToolsManager {
             let _ = fs::remove_file(&tmp_bin);
             return Err(e);
         }
+        if let Err(e) = set_executable_permissions(&tmp_bin) {
+            let _ = fs::remove_file(&tmp_bin);
+            return Err(ToolError::Io(e));
+        }
 
         // Hold mutation flag BEFORE checking active_jobs so new workers defer cleanly during swap.
-        let _mut_guard = MutationFlagGuard::enter(&self.mutation_in_progress);
+        let _mut_guard = match MutationFlagGuard::try_enter(&self.mutation_in_progress) {
+            Ok(g) => g,
+            Err(e) => {
+                let _ = fs::remove_file(&tmp_bin);
+                return Err(e);
+            }
+        };
         if let Err(e) = self.ensure_no_active_jobs() {
             let _ = fs::remove_file(&tmp_bin);
             return Err(e);
@@ -369,9 +390,19 @@ impl ToolsManager {
         if target.is_file() {
             let prev_tmp = self.tools_dir.join(format!("{YTDLP_PREV_NAME}.tmp"));
             fs::copy(&target, &prev_tmp)?;
-            let _ = fs::remove_file(&prev);
+            #[cfg(unix)]
+            {
+                let _ = set_executable_permissions(&prev_tmp);
+            }
+            #[cfg(windows)]
+            {
+                let _ = fs::remove_file(&prev);
+            }
             fs::rename(&prev_tmp, &prev)?;
-            let _ = fs::remove_file(&target);
+            #[cfg(windows)]
+            {
+                let _ = fs::remove_file(&target);
+            }
             had_prev_backup = true;
         }
 
@@ -379,10 +410,10 @@ impl ToolsManager {
             let _ = fs::remove_file(&tmp_bin);
             if had_prev_backup && prev.is_file() && !target.is_file() {
                 let _ = fs::copy(&prev, &target);
+                let _ = set_executable_permissions(&target);
             }
             return Err(ToolError::Io(e));
         }
-        set_executable_permissions(&target)?;
         self.invalidate_cache();
         Ok(target)
     }
@@ -397,9 +428,9 @@ impl ToolsManager {
             .await
     }
 
-    /// Rolls back `yt-dlp` to `yt-dlp.prev.exe`, refusing while jobs are running.
+    /// Rolls back `yt-dlp` to the saved previous build, refusing while jobs are running.
     pub fn rollback_ytdlp(&self) -> Result<PathBuf, ToolError> {
-        let _mut_guard = MutationFlagGuard::enter(&self.mutation_in_progress);
+        let _mut_guard = MutationFlagGuard::try_enter(&self.mutation_in_progress)?;
         self.ensure_no_active_jobs()?;
         let prev = self.ytdlp_prev_path();
         if !prev.is_file() {
@@ -410,11 +441,18 @@ impl ToolsManager {
             .tools_dir
             .join(format!("{YTDLP_BINARY_NAME}.rollback.tmp"));
         fs::copy(&prev, &tmp)?;
+        if let Err(e) = set_executable_permissions(&tmp) {
+            let _ = fs::remove_file(&tmp);
+            return Err(ToolError::Io(e));
+        }
+        #[cfg(windows)]
         if target.is_file() {
             let _ = fs::remove_file(&target);
         }
-        fs::rename(&tmp, &target)?;
-        set_executable_permissions(&target)?;
+        fs::rename(&tmp, &target).map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            ToolError::Io(e)
+        })?;
         self.invalidate_cache();
         Ok(target)
     }
@@ -458,7 +496,22 @@ impl ToolsManager {
             return Err(e);
         }
 
-        let _mut_guard = MutationFlagGuard::enter(&self.mutation_in_progress);
+        if let Err(e) = set_executable_permissions(&staging_ffmpeg)
+            .and_then(|()| set_executable_permissions(&staging_ffprobe))
+        {
+            let _ = fs::remove_file(&staging_ffmpeg);
+            let _ = fs::remove_file(&staging_ffprobe);
+            return Err(ToolError::Io(e));
+        }
+
+        let _mut_guard = match MutationFlagGuard::try_enter(&self.mutation_in_progress) {
+            Ok(g) => g,
+            Err(e) => {
+                let _ = fs::remove_file(&staging_ffmpeg);
+                let _ = fs::remove_file(&staging_ffprobe);
+                return Err(e);
+            }
+        };
         if let Err(e) = self.ensure_no_active_jobs() {
             let _ = fs::remove_file(&staging_ffmpeg);
             let _ = fs::remove_file(&staging_ffprobe);
@@ -502,8 +555,6 @@ impl ToolsManager {
 
         let _ = fs::remove_file(&bak_ffmpeg);
         let _ = fs::remove_file(&bak_ffprobe);
-        set_executable_permissions(&final_ffmpeg)?;
-        set_executable_permissions(&final_ffprobe)?;
 
         let pin_tmp = self.tools_dir.join("ffmpeg.pin.tmp");
         fs::write(&pin_tmp, pin_id)?;
@@ -567,7 +618,22 @@ impl ToolsManager {
             return Err(e);
         }
 
-        let _mut_guard = MutationFlagGuard::enter(&self.mutation_in_progress);
+        if let Err(e) = set_executable_permissions(&staging_ffmpeg)
+            .and_then(|()| set_executable_permissions(&staging_ffprobe))
+        {
+            let _ = fs::remove_file(&staging_ffmpeg);
+            let _ = fs::remove_file(&staging_ffprobe);
+            return Err(ToolError::Io(e));
+        }
+
+        let _mut_guard = match MutationFlagGuard::try_enter(&self.mutation_in_progress) {
+            Ok(g) => g,
+            Err(e) => {
+                let _ = fs::remove_file(&staging_ffmpeg);
+                let _ = fs::remove_file(&staging_ffprobe);
+                return Err(e);
+            }
+        };
         if let Err(e) = self.ensure_no_active_jobs() {
             let _ = fs::remove_file(&staging_ffmpeg);
             let _ = fs::remove_file(&staging_ffprobe);
@@ -609,8 +675,6 @@ impl ToolsManager {
 
         let _ = fs::remove_file(&bak_ffmpeg);
         let _ = fs::remove_file(&bak_ffprobe);
-        set_executable_permissions(&final_ffmpeg)?;
-        set_executable_permissions(&final_ffprobe)?;
 
         let pin_tmp = self.tools_dir.join("ffmpeg.pin.tmp");
         fs::write(&pin_tmp, pin_id)?;
@@ -651,8 +715,11 @@ impl ToolsManager {
 }
 
 pub fn build_http_client(timeout_secs: u64) -> Result<reqwest::Client, ToolError> {
+    let connect = timeout_secs.clamp(5, 120);
+    let read = timeout_secs.max(60).clamp(30, 300);
     Ok(reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(timeout_secs.clamp(5, 120)))
+        .connect_timeout(Duration::from_secs(connect))
+        .read_timeout(Duration::from_secs(read))
         .user_agent(format!("Grabber/{}", env!("CARGO_PKG_VERSION")))
         .build()?)
 }
@@ -765,6 +832,23 @@ async fn download_to_file_verified(
     Ok(())
 }
 
+fn copy_zip_entry_bounded(
+    entry: &mut zip::read::ZipFile<'_, File>,
+    dest: &Path,
+    label: &str,
+) -> Result<(), ToolError> {
+    let mut out = File::create(dest)?;
+    let mut limited = entry.take(MAX_EXTRACTED_BINARY_BYTES + 1);
+    let copied = io::copy(&mut limited, &mut out)?;
+    if copied > MAX_EXTRACTED_BINARY_BYTES {
+        drop(out);
+        let _ = fs::remove_file(dest);
+        return Err(ToolError::ArchiveEntryTooLarge(label.to_string()));
+    }
+    out.flush()?;
+    Ok(())
+}
+
 fn extract_ffmpeg_binaries(
     zip_path: &Path,
     ffmpeg_dest: &Path,
@@ -777,7 +861,7 @@ fn extract_ffmpeg_binaries(
 
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
-        if entry.is_dir() {
+        if entry.is_dir() || entry.is_symlink() {
             continue;
         }
         // `enclosed_name()` rejects `..` path traversal entries in untrusted archives.
@@ -789,14 +873,10 @@ fn extract_ffmpeg_binaries(
         };
 
         if name.eq_ignore_ascii_case(FFMPEG_BINARY_NAME) && !found_ffmpeg {
-            let mut out = File::create(ffmpeg_dest)?;
-            io::copy(&mut entry, &mut out)?;
-            out.flush()?;
+            copy_zip_entry_bounded(&mut entry, ffmpeg_dest, FFMPEG_BINARY_NAME)?;
             found_ffmpeg = true;
         } else if name.eq_ignore_ascii_case(FFPROBE_BINARY_NAME) && !found_ffprobe {
-            let mut out = File::create(ffprobe_dest)?;
-            io::copy(&mut entry, &mut out)?;
-            out.flush()?;
+            copy_zip_entry_bounded(&mut entry, ffprobe_dest, FFPROBE_BINARY_NAME)?;
             found_ffprobe = true;
         }
 
@@ -827,7 +907,7 @@ fn extract_single_binary(
     let mut archive = ZipArchive::new(file)?;
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
-        if entry.is_dir() {
+        if entry.is_dir() || entry.is_symlink() {
             continue;
         }
         let Some(safe_path) = entry.enclosed_name() else {
@@ -837,9 +917,7 @@ fn extract_single_binary(
             continue;
         };
         if name.eq_ignore_ascii_case(binary_name) {
-            let mut out = File::create(dest_path)?;
-            io::copy(&mut entry, &mut out)?;
-            out.flush()?;
+            copy_zip_entry_bounded(&mut entry, dest_path, binary_name)?;
             return Ok(());
         }
     }

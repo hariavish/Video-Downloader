@@ -39,6 +39,7 @@ import {
   friendlyQualityLabel,
   parseInputUrls,
 } from "../utils/format";
+import { modKeyLabel } from "../utils/platform";
 
 const VIDEO_FORMATS = ["mp4", "mkv", "webm"] as const;
 const AUDIO_FORMATS = ["m4a", "mp3", "opus", "flac", "wav"] as const;
@@ -361,7 +362,7 @@ export function HomePage({
         setSubmitError("Only http:// and https:// links are allowed.");
       }
     } catch {
-      setSubmitError("Could not read the clipboard. Press Ctrl+V inside the box.");
+      setSubmitError(`Could not read the clipboard. Press ${modKeyLabel}+V inside the box.`);
     }
   };
 
@@ -1255,7 +1256,7 @@ export function HomePage({
         <div style={{ marginTop: 4 }}>
           <h1 className="h-display">Paste a link to save it</h1>
           <p className="text-quiet" style={{ marginTop: 8, marginBottom: 0 }}>
-            Paste, press Ctrl+V, or drag a link from your browser to check it right away.
+            Paste, press {modKeyLabel}+V, or drag a link from your browser to check it right away.
           </p>
         </div>
 
@@ -1264,7 +1265,7 @@ export function HomePage({
             <textarea
               className="textarea-paste"
               aria-label="Paste video or playlist links"
-              placeholder="Paste links here (Ctrl+V) or drag from browser..."
+              placeholder={`Paste links here (${modKeyLabel}+V) or drag from browser...`}
               value={rawInput}
               onChange={(e) => {
                 setRawInput(e.target.value);

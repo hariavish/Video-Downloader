@@ -94,12 +94,12 @@ pub struct V2ImportResult {
 pub fn default_v2_data_dir() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
     {
-        return std::env::var_os("HOME").map(|h| {
+        std::env::var_os("HOME").map(|h| {
             PathBuf::from(h)
                 .join("Library")
                 .join("Application Support")
                 .join("GrabberDownloader")
-        });
+        })
     }
     #[cfg(not(target_os = "macos"))]
     {

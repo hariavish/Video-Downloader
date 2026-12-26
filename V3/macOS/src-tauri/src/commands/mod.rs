@@ -353,7 +353,15 @@ pub async fn save_settings(
     }
     save_simple_settings(state.manager.db(), &clean).map_err(|e| e.to_string())?;
     if let Ok(exe) = std::env::current_exe() {
-        let _ = set_macos_run_at_startup(clean.launch_at_startup, &exe);
+        if let Err(e) = set_macos_run_at_startup(clean.launch_at_startup, &exe) {
+            tracing::warn!(error = %e, "Failed updating macOS LaunchAgent login item");
+            state.manager.logger().record(
+                "WARN",
+                "startup",
+                None,
+                &format!("Failed updating LaunchAgent login item: {e}"),
+            );
+        }
     }
     Ok(clean)
 }
@@ -878,7 +886,11 @@ pub async fn save_proxy_credentials_cmd(
         "INFO",
         "network",
         None,
-        "Updated proxy credentials in Windows Credential Manager.",
+        if cfg!(target_os = "macos") {
+            "Updated proxy credentials in macOS Keychain."
+        } else {
+            "Updated proxy credentials in system credential store."
+        },
     );
     Ok(current_auth_status(&state, &adv))
 }
@@ -998,13 +1010,40 @@ pub async fn import_settings_bundle(
         .map_err(|e| format!("Cannot read settings file: {e}"))?;
     let mut parsed: SettingsExportBundle =
         serde_json::from_str(&content).map_err(|e| format!("Invalid settings file: {e}"))?;
+    if parsed.simple.default_save_dir.trim().is_empty() {
+        parsed.simple.default_save_dir = state.manager.default_save_dir().display().to_string();
+    }
     parsed.advanced.custom_format_expr =
         validate_custom_format_expr(&parsed.advanced.custom_format_expr)
             .map_err(|e| e.to_string())?;
     parsed.advanced.extra_ytdlp_flags =
         validate_ytdlp_extra_args(&parsed.advanced.extra_ytdlp_flags).map_err(|e| e.to_string())?;
+    if parsed.advanced.proxy_enabled {
+        let _ = validate_proxy_config(
+            &parsed.advanced.proxy_scheme,
+            &parsed.advanced.proxy_host,
+            parsed.advanced.proxy_port,
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    if parsed.advanced.auth_mode == "browser" {
+        parsed.advanced.browser_name = validate_browser_name(&parsed.advanced.browser_name)?;
+    }
+    parsed.advanced.max_concurrent_downloads = parsed.advanced.max_concurrent_downloads.clamp(1, 6);
+    parsed.advanced.max_concurrent_checks = parsed.advanced.max_concurrent_checks.clamp(1, 4);
+    parsed.advanced.max_retries = parsed.advanced.max_retries.clamp(0, 10);
+    parsed.advanced.retry_delay_secs = parsed.advanced.retry_delay_secs.clamp(1, 60);
+    parsed.advanced.connect_timeout_secs = parsed.advanced.connect_timeout_secs.clamp(5, 120);
+    parsed.advanced.read_timeout_secs = parsed.advanced.read_timeout_secs.clamp(5, 300);
+    parsed.advanced.fragment_concurrency = parsed.advanced.fragment_concurrency.clamp(1, 8);
+    parsed.advanced.audio_bitrate_kbps = parsed.advanced.audio_bitrate_kbps.clamp(64, 320);
     save_simple_settings(state.manager.db(), &parsed.simple).map_err(|e| e.to_string())?;
     save_advanced_settings(state.manager.db(), &parsed.advanced).map_err(|e| e.to_string())?;
+    if let Ok(exe) = std::env::current_exe() {
+        if let Err(e) = set_macos_run_at_startup(parsed.simple.launch_at_startup, &exe) {
+            tracing::warn!(error = %e, "Failed syncing macOS LaunchAgent after settings import");
+        }
+    }
     state.executor.update_runtime(parsed.advanced.clone())?;
     state.manager.apply_advanced_settings(&parsed.advanced);
     Ok(parsed)

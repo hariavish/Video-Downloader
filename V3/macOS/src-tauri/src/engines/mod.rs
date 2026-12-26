@@ -29,7 +29,10 @@ use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
-use tools_mgr::{build_http_client, build_http_client_with_proxy, ToolsManager};
+use tools_mgr::{
+    build_http_client, build_http_client_with_proxy, ToolsManager, FFMPEG_BINARY_NAME,
+    YTDLP_BINARY_NAME,
+};
 use uuid::Uuid;
 use ytdlp::{
     quality_to_height, run_ytdlp_check_with_options, run_ytdlp_download_with_options,
@@ -488,7 +491,9 @@ impl TaskExecutor for RealDownloadExecutor {
                         return ExecutionOutcome::Failed {
                             code: "missing_ytdlp".into(),
                             message: "A required tool (yt-dlp) is missing. Click Repair tools to install it.".into(),
-                            details: "Neither managed yt-dlp.exe nor a working system yt-dlp binary was found.".into(),
+                            details: format!(
+                                "Neither managed {YTDLP_BINARY_NAME} nor a working system yt-dlp binary was found."
+                            ),
                             retryable: false,
                         };
                     };
@@ -851,7 +856,9 @@ impl TaskExecutor for RealDownloadExecutor {
                         return ExecutionOutcome::Failed {
                             code: "missing_ytdlp".into(),
                             message: "A required tool (yt-dlp) is missing. Click Repair tools to install it.".into(),
-                            details: "Neither managed yt-dlp.exe nor a working system yt-dlp binary was found.".into(),
+                            details: format!(
+                                "Neither managed {YTDLP_BINARY_NAME} nor a working system yt-dlp binary was found."
+                            ),
                             retryable: false,
                         };
                     };
@@ -896,7 +903,7 @@ impl TaskExecutor for RealDownloadExecutor {
                         return ExecutionOutcome::Failed {
                             code: "missing_ffmpeg".into(),
                             message: "FFmpeg is required to convert audio into this format. Repair tools in Settings.".into(),
-                            details: "Managed ffmpeg.exe is not installed.".into(),
+                            details: format!("Managed {FFMPEG_BINARY_NAME} is not installed."),
                             retryable: false,
                         };
                     }

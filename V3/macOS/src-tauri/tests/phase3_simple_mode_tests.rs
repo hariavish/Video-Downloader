@@ -11,7 +11,7 @@ use grabber_v3_lib::db::repository::{
     TaskRecord,
 };
 use grabber_v3_lib::db::Database;
-use grabber_v3_lib::engines::tools_mgr::ToolsManager;
+use grabber_v3_lib::engines::tools_mgr::{ToolsManager, FFMPEG_BINARY_NAME, YTDLP_BINARY_NAME};
 use grabber_v3_lib::engines::ytdlp::{
     build_format_sort, build_ytdlp_check_args, build_ytdlp_download_args, parse_ytdlp_check_json,
     YtdlpDownloadParams,
@@ -838,8 +838,8 @@ async fn no_silent_quality_downgrade_refuses_missing_4k() {
     let dir = TempDir::new().unwrap();
     let tools_dir = dir.path().join("tools");
     fs::create_dir_all(&tools_dir).unwrap();
-    fs::write(tools_dir.join("yt-dlp.exe"), b"dummy").unwrap();
-    fs::write(tools_dir.join("ffmpeg.exe"), b"dummy").unwrap();
+    fs::write(tools_dir.join(YTDLP_BINARY_NAME), b"dummy").unwrap();
+    fs::write(tools_dir.join(FFMPEG_BINARY_NAME), b"dummy").unwrap();
 
     let tools = ToolsManager::new(tools_dir, Arc::new(AtomicUsize::new(0)));
     let exec = Arc::new(RealDownloadExecutor::new(tools).unwrap());

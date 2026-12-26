@@ -889,7 +889,7 @@ export function AdvancedSettingsPanel({
             tone="info"
             icon={<Clock size={16} />}
             title="How queue scheduling works"
-            description="Scheduled start windows and per-task start times operate automatically while Grabber stays open (or minimized to the system tray). Grabber does not register hidden background OS services without your consent."
+            description={`Scheduled start windows and per-task start times operate automatically while Grabber stays open (or hidden in the ${isMacOs ? "menu bar" : "system tray"}). Grabber does not register hidden background OS services without your consent.`}
           />
 
           <SettingRow
@@ -904,7 +904,7 @@ export function AdvancedSettingsPanel({
           />
 
           <SettingRow
-            label="Allowed hours (local PC time)"
+            label="Allowed hours (local time)"
             description="Supports overnight windows such as 23:00 to 06:00."
             control={
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -965,7 +965,7 @@ export function AdvancedSettingsPanel({
 
           <SettingRow
             label="Exit Grabber automatically when queue finishes"
-            description="Cleanly closes Grabber after a 10-second cancellable countdown once all queued, scheduled, and active items finish (respects minimize/close-to-tray while downloads run; does not power off Windows)."
+            description={`Cleanly closes Grabber after a 10-second cancellable countdown once all queued, scheduled, and active items finish (respects minimize/close-to-${isMacOs ? "menu bar" : "tray"} while downloads run; does not power off your ${isMacOs ? "Mac" : "computer"}).`}
             control={
               <ToggleSwitch
                 checked={adv.shutdown_when_done}
@@ -989,7 +989,7 @@ export function AdvancedSettingsPanel({
 
           <SettingRow
             label="Source media file"
-            description={convSource || "Choose a video or audio file on your PC"}
+            description={convSource || `Choose a video or audio file on your ${isMacOs ? "Mac" : "computer"}`}
             control={
               <button
                 type="button"

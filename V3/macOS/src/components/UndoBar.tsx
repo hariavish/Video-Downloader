@@ -1,5 +1,6 @@
 import { RotateCcw, X } from "lucide-react";
 import type { RemovedBatchSummary } from "../types/domain";
+import { modKeyLabel } from "../utils/platform";
 
 interface UndoBarProps {
   batch: RemovedBatchSummary | null;
@@ -41,7 +42,7 @@ export function UndoBar({ batch, busy, onUndo, onDismiss }: UndoBarProps) {
           onClick={() => void onUndo(batch.id)}
         >
           <RotateCcw size={14} />
-          {busy ? "Restoring..." : "Undo (Ctrl+Z)"}
+          {busy ? "Restoring..." : `Undo (${modKeyLabel}+Z)`}
         </button>
         <button
           type="button"

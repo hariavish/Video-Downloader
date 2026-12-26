@@ -98,7 +98,7 @@ pub fn import_netscape_cookie_file(secrets_dir: &Path, source: &Path) -> Result<
         .map_err(|_| "Cookie file must be valid UTF-8 Netscape cookies.txt text.".to_string())?;
     let count = validate_netscape_cookie_text(&content)?;
 
-    if secrets_dir.exists() {
+    if fs::symlink_metadata(secrets_dir).is_ok() {
         let dir_meta = reject_symlink(secrets_dir, "secrets folder")?;
         if !dir_meta.is_dir() {
             return Err("Secrets path exists and is not a directory.".to_string());
@@ -110,11 +110,11 @@ pub fn import_netscape_cookie_file(secrets_dir: &Path, source: &Path) -> Result<
     harden_secret_permissions(secrets_dir)?;
 
     let dest = secrets_cookie_path(secrets_dir);
-    if dest.exists() {
+    if fs::symlink_metadata(&dest).is_ok() {
         let _ = reject_symlink(&dest, "existing cookie destination")?;
     }
     let tmp = secrets_dir.join("cookies.tmp");
-    if tmp.exists() {
+    if fs::symlink_metadata(&tmp).is_ok() {
         let _ = reject_symlink(&tmp, "staging cookie path")?;
         let _ = fs::remove_file(&tmp);
     }
@@ -141,7 +141,7 @@ pub fn count_stored_cookies(secrets_dir: &Path) -> usize {
 }
 
 pub fn remove_stored_cookie_file(secrets_dir: &Path) -> Result<(), String> {
-    if secrets_dir.exists() {
+    if fs::symlink_metadata(secrets_dir).is_ok() {
         let _ = reject_symlink(secrets_dir, "secrets folder")?;
     }
     let path = secrets_cookie_path(secrets_dir);

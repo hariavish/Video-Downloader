@@ -527,7 +527,7 @@ impl TaskExecutor for FaultTestExecutor {
             if task.url.contains("hang") {
                 // Spawn real sleeping Windows process and wait until watchdog/cancel kills it
                 if let Ok(spawned) = spawn_in_job(
-                    "python",
+                    if cfg!(windows) { "python" } else { "python3" },
                     &["-c".into(), "import time; time.sleep(30)".into()],
                     None,
                 ) {
@@ -567,7 +567,7 @@ impl TaskExecutor for FaultTestExecutor {
             }
             if task.url.contains("stall") {
                 if let Ok(spawned) = spawn_in_job(
-                    "python",
+                    if cfg!(windows) { "python" } else { "python3" },
                     &["-c".into(), "import time; time.sleep(30)".into()],
                     None,
                 ) {
@@ -1326,6 +1326,7 @@ fn database_recovery_preserves_queue_order_playlists_and_recently_removed() {
     assert_eq!(restored[0].playlist_index, Some(2));
 }
 
+#[cfg(windows)]
 fn is_pid_alive(pid: u32) -> bool {
     #[cfg(unix)]
     {
